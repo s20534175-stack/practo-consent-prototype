@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Practo — Consent &amp; Privacy Prototype (DPDP 2023)</title>
+<style>
+  :root{
+    --navy:#21295C;
+    --deep:#065A82;
+    --teal:#1C7293;
+    --mint:#9FD8CB;
+    --mint-deep:#0E8F72;
+    --ink:#16233D;
+    --slate:#5B6B82;
+    --paper:#F7FAFA;
+    --coral:#E8734A;
+    --line:#E4EAEF;
+    --white:#FFFFFF;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(28,114,147,0.12), transparent 45%),
+      radial-gradient(circle at 88% 92%, rgba(159,216,203,0.18), transparent 40%),
+      var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:28px 16px 60px;
+  }
+
+  .stage{
+    width:100%;
+    max-width:1180px;
+    display:grid;
+    grid-template-columns:290px 1fr;
+    gap:36px;
+  }
+  @media (max-width: 880px){
+    .stage{grid-template-columns:1fr; }
+  }
+
+  /* -------- Left rail: context + step tracker -------- */
+  .rail{
+    position:sticky;
+    top:28px;
+  }
+  .rail-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    background:var(--navy);
+    color:var(--mint);
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:0.06em;
+    padding:6px 12px;
+    border-radius:999px;
+    margin-bottom:14px;
+  }
+  .rail h1{
+    font-size:22px;
+    line-height:1.25;
+    margin:0 0 8px;
+    color:var(--ink);
+    letter-spacing:-0.01em;
+  }
+  .rail p.sub{
+    font-size:13px;
+    color:var(--slate);
+    line-height:1.55;
+    margin:0 0 22px;
+  }
+  .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;}
+  .steps li{
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    padding:10px 10px;
+    border-radius:10px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .steps li:hover{background:rgba(28,114,147,0.07);}
+  .steps li .dot{
+    width:22px;height:22px;border-radius:50%;
+    background:var(--line);
+    color:var(--slate);
+    font-size:11px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;margin-top:1px;
+    transition:all .15s ease;
+  }
+  .steps li.active .dot{background:var(--teal);color:#fff;}
+  .steps li.done .dot{background:var(--mint-deep);color:#fff;}
+  .steps li .label{font-size:12.5px;color:var(--slate);line-height:1.4;padding-top:2px;}
+  .steps li.active .label{color:var(--ink);font-weight:700;}
+  .steps li.done .label{color:var(--ink);}
+
+  .rail-note{
+    margin-top:22px;
+    background:var(--white);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:14px;
+    font-size:11.5px;
+    color:var(--slate);
+    line-height:1.6;
+  }
+  .rail-note b{color:var(--ink);}
+
+  /* -------- Phone frame -------- */
+  .phone-wrap{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+  .phone{
+    width:375px;
+    max-width:100%;
+    height:760px;
+    background:var(--white);
+    border-radius:40px;
+    border:10px solid var(--ink);
+    box-shadow:0 30px 60px -20px rgba(22,35,61,0.35), 0 0 0 1px rgba(22,35,61,0.05);
+    overflow:hidden;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+  }
+  .notch{
+    position:absolute;
+    top:0; left:50%; transform:translateX(-50%);
+    width:140px; height:24px;
+    background:var(--ink);
+    border-bottom-left-radius:14px;
+    border-bottom-right-radius:14px;
+    z-index:20;
+  }
+  .statusbar{
+    height:38px;
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    padding:4px 22px 6px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--ink);
+    flex-shrink:0;
+  }
+  .screen-viewport{
+    flex:1;
+    position:relative;
+    overflow:hidden;
+  }
+  .screen{
+    position:absolute;
+    inset:0;
+    overflow-y:auto;
+    padding:0 0 22px;
+    opacity:0;
+    pointer-events:none;
+    transform:translateX(14px);
+    transition:opacity .28s ease, transform .28s ease;
+  }
+  .screen.active{
+    opacity:1;
+    pointer-events:auto;
+    transform:translateX(0);
+  }
+  .screen::-webkit-scrollbar{width:0;}
+
+  .app-header{
+    padding:16px 20px 14px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border-bottom:1px solid var(--line);
+    position:sticky; top:0;
+    background:var(--white);
+    z-index:5;
+  }
+  .app-header .back{
+    width:30px;height:30px;border-radius:50%;
+    background:var(--paper);
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px; color:var(--ink); cursor:pointer;
+    flex-shrink:0;
+  }
+  .app-header .title{font-size:15px;font-weight:700;color:var(--ink);}
+  .app-header .title .eyebrow{display:block;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--teal);text-transform:uppercase;margin-bottom:2px;}
+
+  .p{padding:18px 20px;}
+  .logo-mark{
+    width:46px;height:46px;border-radius:13px;
+    background:linear-gradient(135deg, var(--deep), var(--teal));
+    display:flex;align-items:center;justify-content:center;
+    color:#fff;font-weight:800;font-size:18px;
+  }
+
+  h2.screen-title{font-size:20px;margin:14px 0 4px;color:var(--ink);letter-spacing:-0.01em;}
+  p.screen-sub{font-size:12.5px;color:var(--slate);line-height:1.55;margin:0 0 16px;}
+
+  .card{
+    background:var(--white);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:14px;
+    margin-bottom:12px;
+  }
+  .toggle-row{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:12px;
+    padding:12px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .toggle-row:last-child{border-bottom:none;padding-bottom:0;}
+  .toggle-row .t-head{display:flex;align-items:center;gap:8px;margin-bottom:3px;}
+  .toggle-row .t-title{font-size:13.5px;font-weight:700;color:var(--ink);}
+  .toggle-row .t-req{
+    font-size:9px;font-weight:700;color:var(--mint-deep);
+    background:rgba(15,143,114,0.1);
+    padding:2px 6px;border-radius:5px;letter-spacing:.03em;
+  }
+  .toggle-row .t-desc{font-size:11.5px;color:var(--slate);line-height:1.5;max-width:230px;}
+
+  .switch{
+    width:42px;height:24px;border-radius:999px;
+    background:var(--line);
+    position:relative;
+    flex-shrink:0;
+    cursor:pointer;
+    transition:background .15s ease;
+    margin-top:2px;
+  }
+  .switch.on{background:var(--mint-deep);}
+  .switch.locked{background:var(--mint-deep); cursor:not-allowed; opacity:.85;}
+  .switch .knob{
+    position:absolute; top:3px; left:3px;
+    width:18px;height:18px;border-radius:50%;
+    background:#fff;
+    box-shadow:0 1px 3px rgba(0,0,0,0.25);
+    transition:left .15s ease;
+  }
+  .switch.on .knob, .switch.locked .knob{left:21px;}
+  .lock-tag{font-size:9.5px;color:var(--slate);display:flex;align-items:center;gap:4px;margin-top:5px;}
+
+  .btn{
+    display:block;
+    width:100%;
+    text-align:center;
+    padding:13px 16px;
+    border-radius:12px;
+    font-size:14px;
+    font-weight:700;
+    border:none;
+    cursor:pointer;
+    transition:transform .1s ease, opacity .15s ease;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:var(--deep);color:#fff;}
+  .btn-primary:hover{background:var(--teal);}
+  .btn-ghost{background:var(--paper);color:var(--ink);margin-top:8px;}
+  .btn-disabled{background:var(--line);color:#9AA7B5;cursor:not-allowed;}
+
+  .field{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:12px 14px;
+    margin-bottom:10px;
+  }
+  .field label{display:block;font-size:10.5px;font-weight:700;color:var(--slate);letter-spacing:.03em;margin-bottom:3px;text-transform:uppercase;}
+  .field .val{font-size:14px;color:var(--ink);font-weight:600;}
+
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;
+    background:rgba(28,114,147,0.1);
+    color:var(--teal);
+    font-size:10.5px;font-weight:700;
+    padding:4px 10px;border-radius:999px;
+    margin-bottom:10px;
+  }
+  .pill.warn{background:rgba(232,115,74,0.12);color:var(--coral);}
+  .pill.good{background:rgba(15,143,114,0.12);color:var(--mint-deep);}
+
+  .avatar-row{display:flex;align-items:center;gap:12px;margin-bottom:4px;}
+  .avatar{
+    width:44px;height:44px;border-radius:50%;
+    background:linear-gradient(135deg,var(--mint),var(--teal));
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:#fff;font-size:15px;
+    flex-shrink:0;
+  }
+  .fam-name{font-size:14px;font-weight:700;color:var(--ink);}
+  .fam-meta{font-size:11px;color:var(--slate);}
+
+  .add-tile{
+    border:1.5px dashed #C6D3DD;
+    border-radius:14px;
+    padding:16px;
+    text-align:center;
+    color:var(--teal);
+    font-size:13px;
+    font-weight:700;
+    cursor:pointer;
+    background:rgba(28,114,147,0.04);
+  }
+
+  .ledger-item{
+    display:flex; gap:12px; padding:12px 0;
+    border-bottom:1px solid var(--line);
+  }
+  .ledger-item:last-child{border-bottom:none;}
+  .ledger-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--mint-deep);
+    margin-top:6px;flex-shrink:0;
+  }
+  .ledger-txt .lt-title{font-size:12.5px;font-weight:700;color:var(--ink);}
+  .ledger-txt .lt-meta{font-size:10.5px;color:var(--slate);margin-top:2px;}
+
+  .doctor-card{
+    display:flex;gap:12px;align-items:center;
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:12px;
+    margin-bottom:10px;
+    cursor:pointer;
+  }
+  .doctor-card.selected{border-color:var(--teal); background:rgba(28,114,147,0.05);}
+  .doc-ava{
+    width:46px;height:46px;border-radius:50%;
+    background:var(--paper);
+    display:flex;align-items:center;justify-content:center;font-size:20px;
+    flex-shrink:0;
+  }
+  .doc-name{font-size:13.5px;font-weight:700;color:var(--ink);}
+  .doc-spec{font-size:11px;color:var(--slate);}
+  .slot-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+  .slot{
+    padding:8px 12px;border-radius:9px;
+    border:1px solid var(--line);
+    font-size:12px;font-weight:600;color:var(--ink);
+    cursor:pointer;
+  }
+  .slot.selected{background:var(--deep);color:#fff;border-color:var(--deep);}
+
+  .success-wrap{
+    display:flex;flex-direction:column;align-items:center;text-align:center;
+    padding:50px 26px 20px;
+  }
+  .check-circle{
+    width:64px;height:64px;border-radius:50%;
+    background:rgba(15,143,114,0.12);
+    display:flex;align-items:center;justify-content:center;
+    margin-bottom:18px;
+  }
+  .check-circle svg{width:30px;height:30px;}
+
+  .hub-row{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 0;border-bottom:1px solid var(--line);
+    cursor:pointer;
+  }
+  .hub-row:last-child{border-bottom:none;}
+  .hub-row .h-icon{
+    width:34px;height:34px;border-radius:9px;
+    background:var(--paper);
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;margin-right:10px;
+  }
+  .hub-left{display:flex;align-items:center;}
+  .hub-title{font-size:13px;font-weight:700;color:var(--ink);}
+  .hub-sub{font-size:10.5px;color:var(--slate);}
+  .chev{color:#B7C2CC;font-size:14px;}
+
+  .toast{
+    position:absolute;
+    left:20px; right:20px; bottom:18px;
+    background:var(--ink);
+    color:#fff;
+    padding:12px 14px;
+    border-radius:12px;
+    font-size:12.5px;
+    display:flex;align-items:center;gap:8px;
+    box-shadow:0 12px 24px rgba(0,0,0,0.25);
+    opacity:0;
+    transform:translateY(10px);
+    transition:all .25s ease;
+    pointer-events:none;
+    z-index:30;
+  }
+  .toast.show{opacity:1;transform:translateY(0);}
+
+  .footer-cta{
+    position:sticky;
+    bottom:0;
+    background:linear-gradient(to top, var(--white) 70%, rgba(255,255,255,0));
+    padding:16px 20px 4px;
+  }
+
+  .divider-label{
+    font-size:10px;font-weight:700;color:var(--slate);
+    letter-spacing:.06em;text-transform:uppercase;
+    margin:18px 0 8px;
+  }
+
+  /* small helper */
+  .muted{color:var(--slate);}
+  .mb-0{margin-bottom:0;}
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+  <!-- LEFT RAIL -->
+  <div class="rail">
+    <span class="rail-badge">🔒 CLICKABLE PROTOTYPE</span>
+    <h1>Consent &amp; Data Rights — Happy Path</h1>
+    <p class="sub">A working walkthrough of the redesigned Practo consent experience proposed in the deck. Click through the numbered steps, or use the buttons inside the phone.</p>
+
+    <ul class="steps" id="stepList">
+      <li data-screen="0"><span class="dot">1</span><span class="label">Sign in to Practo</span></li>
+      <li data-screen="1"><span class="dot">2</span><span class="label">Granular consent at signup</span></li>
+      <li data-screen="2"><span class="dot">3</span><span class="label">Family profiles home</span></li>
+      <li data-screen="3"><span class="dot">4</span><span class="label">Verified parental consent</span></li>
+      <li data-screen="4"><span class="dot">5</span><span class="label">Consent ledger receipt</span></li>
+      <li data-screen="5"><span class="dot">6</span><span class="label">Book the paediatric consult</span></li>
+      <li data-screen="6"><span class="dot">7</span><span class="label">Booking confirmed</span></li>
+      <li data-screen="7"><span class="dot">8</span><span class="label">Privacy &amp; Data Rights Hub</span></li>
+    </ul>
+
+    <div class="rail-note">
+      <b>Scope note:</b> this covers the happy path end-to-end, as specified — a parent granting granular consent, verifying a dependent, booking care, and later managing their data. Edge cases (declined consent, deletion conflicts) are discussed in the deck, not built here.
+    </div>
+  </div>
+
+  <!-- PHONE -->
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="statusbar">
+        <span>9:41</span>
+        <span>●●● 5G 🔋</span>
+      </div>
+
+      <div class="screen-viewport">
+
+        <!-- SCREEN 0: Sign in -->
+        <div class="screen active" data-screen="0">
+          <div class="p" style="padding-top:50px; text-align:center;">
+            <div class="logo-mark" style="margin:0 auto 16px;">Pr</div>
+            <h2 class="screen-title">Welcome to Practo</h2>
+            <p class="screen-sub">Book trusted doctors, manage prescriptions, and care for your family — all in one place.</p>
+
+            <div class="field" style="text-align:left; margin-top:26px;">
+              <label>Mobile number</label>
+              <div class="val">+91 98765 43210</div>
+            </div>
+
+            <div class="footer-cta" style="position:static; padding:0; margin-top:18px;">
+              <button class="btn btn-primary" onclick="go(1)">Continue</button>
+              <p class="muted" style="font-size:10.5px; margin-top:12px; line-height:1.6;">
+                By continuing you'll be asked to review separate, purpose-specific consents — not one bundled agreement.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- SCREEN 1: Granular consent -->
+        <div class="screen" data-screen="1">
+          <div class="app-header">
+            <div class="title"><span class="eyebrow">Step 1 of 2</span>Your privacy choices</div>
+          </div>
+          <div class="p">
+            <p class="screen-sub">Practo separates consent by purpose. Care delivery is required to use the app; everything else is your choice, and can be changed anytime from Privacy settings.</p>
+
+            <div class="card">
+              <div class="toggle-row">
+                <div>
+                  <div class="t-head"><span class="t-title">Care delivery</span><span class="t-req">Required</span></div>
+                  <div class="t-desc">Your consult notes, prescriptions &amp; records — needed to provide care.</div>
+                </div>
+                <div class="switch locked"><div class="knob"></div></div>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div class="t-head"><span class="t-title">Partner lab &amp; clinic sharing</span></div>
+                  <div class="t-desc">Share reports with partner labs/clinics for faster diagnosis.</div>
+                </div>
+                <div class="switch on" id="sw-labs" onclick="toggleSwitch(this)"><div class="knob"></div></div>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div class="t-head"><span class="t-title">Marketing communications</span></div>
+                  <div class="t-desc">Offers, health tips &amp; reminders by SMS/email.</div>
+                </div>
+                <div class="switch" id="sw-marketing" onclick="toggleSwitch(this)"><div class="knob"></div></div>
+              </div>
+            </div>
+
+            <div class="pill good">✓ You're always in control — view or change this anytime</div>
+          </div>
+          <div class="footer-cta">
+            <button class="btn btn-primary" onclick="go(2)">Confirm my choices</button>
+          </div>
+        </div>
+
+        <!-- SCREEN 2: Family home -->
+        <div class="screen" data-screen="2">
+          <div class="app-header">
+            <div class="title"><span class="eyebrow">Home</span>Your family</div>
+          </div>
+          <div class="p">
+            <div class="card">
+              <div class="avatar-row">
+                <div class="avatar">M</div>
+                <div>
+                  <div class="fam-name">Meera Sharma <span style="color:var(--mint-deep); font-weight:700;">(You)</span></div>
+                  <div class="fam-meta">Consent complete · Care delivery + lab sharing</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="divider-label">Dependents</div>
+            <div class="add-tile" onclick="go(3)">+ Add a family member</div>
+
+            <div class="pill" style="margin-top:16px;">👶 Booking for a child? DPDP requires a quick guardian verification first.</div>
+          </div>
+          <div class="footer-cta">
+            <button class="btn btn-primary" onclick="go(3)">Add my son</button>
+          </div>
+        </div>
+
+        <!-- SCREEN 3: Verified parental consent -->
+        <div class="screen" data-screen="3">
+          <div class="app-header">
+            <span class="back" onclick="go(2)">←</span>
+            <div class="title"><span class="eyebrow">Dependent profile</span>Verify guardianship</div>
+          </div>
+          <div class="p">
+            <p class="screen-sub">Because this profile is for a child, DPDP requires us to confirm you're their parent or legal guardian before we store any data.</p>
+
+            <div class="field">
+              <label>Child's name</label>
+              <div class="val">Aarav Sharma</div>
+            </div>
+            <div class="field">
+              <label>Date of birth</label>
+              <div class="val">14 Mar 2019 · Age 7</div>
+            </div>
+            <div class="field">
+              <label>Your relationship</label>
+              <div class="val">Parent / Guardian</div>
+            </div>
+            <div class="pill good">✓ Identity verified via OTP on your registered number</div>
+
+            <div class="card" style="margin-top:6px;">
+              <div class="toggle-row">
+                <div>
+                  <div class="t-head"><span class="t-title">Care delivery for Aarav</span><span class="t-req">Required</span></div>
+                  <div class="t-desc">Consult notes &amp; prescriptions for this child's care only.</div>
+                </div>
+                <div class="switch locked"><div class="knob"></div></div>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <div class="t-head"><span class="t-title">Marketing to this profile</span></div>
+                  <div class="t-desc">DPDP prohibits targeted ads or tracking of children — locked off.</div>
+                </div>
+                <div class="switch" style="background:var(--line); cursor:not-allowed;"><div class="knob"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="footer-cta">
+            <button class="btn btn-primary" onclick="go(4)">Confirm &amp; add Aarav</button>
+          </div>
+        </div>
+
+        <!-- SCREEN 4: Consent ledger receipt -->
+        <div class="screen" data-screen="4">
+          <div class="p" style="padding-top:26px;">
+            <div class="pill good">✓ Guardianship verified</div>
+            <h2 class="screen-title" style="margin-top:2px;">Your consent ledger</h2>
+            <p class="screen-sub">Every choice you make is time-stamped here — a transparent record you (and Aarav, later) can always review.</p>
+
+            <div class="card">
+              <div class="ledger-item">
+                <div class="ledger-dot"></div>
+                <div class="ledger-txt">
+                  <div class="lt-title">Care delivery — Meera Sharma</div>
+                  <div class="lt-meta">Granted · Today, 9:41 AM · Required</div>
+                </div>
+              </div>
+              <div class="ledger-item">
+                <div class="ledger-dot"></div>
+                <div class="ledger-txt">
+                  <div class="lt-title">Partner lab &amp; clinic sharing — Meera Sharma</div>
+                  <div class="lt-meta">Granted · Today, 9:41 AM · Optional</div>
+                </div>
+              </div>
+              <div class="ledger-item">
+                <div class="ledger-dot" style="background:#C6D3DD;"></div>
+                <div class="ledger-txt">
+                  <div class="lt-title">Marketing communications — Meera Sharma</div>
+                  <div class="lt-meta">Declined · Today, 9:41 AM · Optional</div>
+                </div>
+              </div>
+              <div class="ledger-item">
+                <div class="ledger-dot"></div>
+                <div class="ledger-txt">
+                  <div class="lt-title">Guardianship verified — Aarav Sharma (7)</div>
+                  <div class="lt-meta">Confirmed via OTP · Today, 9:44 AM</div>
+                </div>
+              </div>
+              <div class="ledger-item">
+                <div class="ledger-dot"></div>
+                <div class="ledger-txt">
+                  <div class="lt-title">Care delivery — Aarav Sharma</div>
+                  <div class="lt-meta">Granted by guardian · Today, 9:44 AM · Required</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="footer-cta">
+            <button class="btn btn-primary" onclick="go(5)">Book Aarav's consult</button>
+          </div>
+        </div>
+
+        <!-- SCREEN 5: Book -->
+        <div class="screen" data-screen="5">
+          <div class="app-header">
+            <span class="back" onclick="go(4)">←</span>
+            <div class="title"><span class="eyebrow">Booking for Aarav</span>Paediatrician</div>
+          </div>
+          <div class="p">
+            <div class="doctor-card selected">
+              <div class="doc-ava">🩺</div>
+              <div>
+                <div class="doc-name">Dr. Kavita Rao</div>
+                <div class="doc-spec">Paediatrics · 12 yrs exp · 4.9 ★</div>
+              </div>
+            </div>
+
+            <div class="divider-label">Available today</div>
+            <div class="slot-row">
+              <div class="slot">4:30 PM</div>
+              <div class="slot selected">5:00 PM</div>
+              <div class="slot">5:30 PM</div>
+              <div class="slot">6:15 PM</div>
+            </div>
+
+            <div class="divider-label">Consent applied to this booking</div>
+            <div class="pill good">✓ Care delivery — Aarav Sharma</div>
+          </div>
+          <div class="footer-cta">
+            <button class="btn btn-primary" onclick="go(6)">Confirm booking · ₹499</button>
+          </div>
+        </div>
+
+        <!-- SCREEN 6: Success -->
+        <div class="screen" data-screen="6">
+          <div class="success-wrap">
+            <div class="check-circle">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#0F8F72" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+            <h2 class="screen-title">Booking confirmed</h2>
+            <p class="screen-sub">Dr. Kavita Rao · Today, 5:00 PM<br/>For Aarav Sharma</p>
+
+            <div class="card" style="text-align:left; width:100%;">
+              <div class="lt-title" style="margin-bottom:6px;">What happens with Aarav's data</div>
+              <div class="lt-meta" style="line-height:1.7;">Shared only with Dr. Rao for this consult. No marketing, no ad tracking — as set in his guardian-verified consent.</div>
+            </div>
+
+            <button class="btn btn-primary" style="margin-top:8px;" onclick="go(7)">Go to Privacy &amp; Data Hub</button>
+            <button class="btn btn-ghost" onclick="go(2)">Back to home</button>
+          </div>
+        </div>
+
+        <!-- SCREEN 7: Privacy hub -->
+        <div class="screen" data-screen="7">
+          <div class="app-header">
+            <span class="back" onclick="go(6)">←</span>
+            <div class="title"><span class="eyebrow">Settings</span>Privacy &amp; Data Rights</div>
+          </div>
+          <div class="p">
+            <p class="screen-sub">Your DPDP rights, self-serve — view, correct, download, or erase what Practo holds about you or your dependents.</p>
+
+            <div class="card">
+              <div class="hub-row" onclick="showToast('Opening your consent ledger…')">
+                <div class="hub-left"><div class="h-icon">📜</div><div><div class="hub-title">Consent ledger</div><div class="hub-sub">5 entries · last updated today</div></div></div>
+                <span class="chev">›</span>
+              </div>
+              <div class="hub-row" onclick="showToast('Preparing your data export…')">
+                <div class="hub-left"><div class="h-icon">⬇️</div><div><div class="hub-title">Download my data</div><div class="hub-sub">Records, bookings, prescriptions</div></div></div>
+                <span class="chev">›</span>
+              </div>
+              <div class="hub-row" onclick="showToast('Opening correction request form…')">
+                <div class="hub-left"><div class="h-icon">✏️</div><div><div class="hub-title">Correct my information</div><div class="hub-sub">Fix inaccurate profile or medical data</div></div></div>
+                <span class="chev">›</span>
+              </div>
+              <div class="hub-row" onclick="showToast('Erasure requests are resolved within 72 hours.')">
+                <div class="hub-left"><div class="h-icon">🗑️</div><div><div class="hub-title">Request erasure</div><div class="hub-sub">Subject to medical record-keeping law</div></div></div>
+                <span class="chev">›</span>
+              </div>
+            </div>
+
+            <div class="divider-label">Manage by profile</div>
+            <div class="card">
+              <div class="hub-row" onclick="showToast('Showing consent for Meera Sharma')">
+                <div class="hub-left"><div class="avatar" style="width:30px;height:30px;font-size:12px;margin-right:10px;">M</div><div><div class="hub-title">Meera Sharma (You)</div><div class="hub-sub">Care + lab sharing granted</div></div></div>
+                <span class="chev">›</span>
+              </div>
+              <div class="hub-row" onclick="showToast('Showing guardian-managed consent for Aarav')">
+                <div class="hub-left"><div class="avatar" style="width:30px;height:30px;font-size:12px;margin-right:10px;">A</div><div><div class="hub-title">Aarav Sharma (Dependent)</div><div class="hub-sub">Guardian-verified · marketing locked off</div></div></div>
+                <span class="chev">›</span>
+              </div>
+            </div>
+
+            <div class="pill" style="margin-top:4px;">🏁 End of happy-path prototype</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="toast" id="toast">✓ Action simulated</div>
+    </div>
+
+    <p style="font-size:11.5px; color:#5B6B82; margin-top:14px; text-align:center; max-width:340px;">
+      Prototype for the Vedantu PM Intern case study · built by Santhosh B · happy-path flow only
+    </p>
+  </div>
+
+</div>
+
+<script>
+  const total = 8;
+  function go(n){
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelector('.screen[data-screen="'+n+'"]').classList.add('active');
+    document.querySelectorAll('#stepList li').forEach((li, i) => {
+      li.classList.remove('active','done');
+      if (i < n) li.classList.add('done');
+      if (i === n) li.classList.add('active');
+    });
+    const vp = document.querySelector('.screen-viewport');
+  }
+  document.querySelectorAll('#stepList li').forEach(li => {
+    li.addEventListener('click', () => go(parseInt(li.dataset.screen)));
+  });
+  function toggleSwitch(el){
+    el.classList.toggle('on');
+  }
+  let toastTimer;
+  function showToast(msg){
+    const t = document.getElementById('toast');
+    t.textContent = '✓ ' + msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=> t.classList.remove('show'), 2200);
+  }
+  go(0);
+</script>
+
+</body>
+</html>
